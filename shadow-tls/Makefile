@@ -8,19 +8,23 @@ PKG_NAME:=shadow-tls
 PKG_VERSION:=0.2.25
 PKG_RELEASE:=1
 
-PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
-PKG_SOURCE_URL:=https://codeload.github.com/ihciah/shadow-tls/tar.gz/v$(PKG_VERSION)?
-PKG_HASH:=1d1d436734823ba0302de6e91883ed892ea710769c722a139990194ff5837224
+PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION)-monoio-vendor.tar.zst
+PKG_SOURCE_URL:=@OPENWRT
+PKG_SOURCE_PROTO:=cargo-vendor-github
+PKG_VENDOR_REPO:=ihciah/shadow-tls
+PKG_VENDOR_TAG:=v$(PKG_VERSION)
+PKG_VENDOR_HASH:=1d1d436734823ba0302de6e91883ed892ea710769c722a139990194ff5837224
+PKG_VENDOR_MANIFEST_PATCH:=$(CURDIR)/patches/100-update-monoio.patch
+PKG_HASH:=078c12d1b6073a37f50c38346547d561b1291254cb83edacf5840ce754a9b918
 
 PKG_MAINTAINER:=Tianling Shen <cnsztl@immortalwrt.org>
 PKG_LICENSE:=MIT
 PKG_LICENSE_FILES:=LICENSE
 
-PKG_BUILD_DEPENDS:=rust/host
 PKG_BUILD_PARALLEL:=1
 
 include $(INCLUDE_DIR)/package.mk
-include $(TOPDIR)/feeds/packages/lang/rust/rust-package.mk
+include $(INCLUDE_DIR)/rust-package.mk
 
 define Package/shadow-tls
   SECTION:=net
@@ -28,7 +32,7 @@ define Package/shadow-tls
   SUBMENU:=Web Servers/Proxies
   TITLE:=A proxy to expose real tls handshake to the firewall
   URL:=https://github.com/ihciah/shadow-tls
-  DEPENDS:=@(aarch64||arm||x86_64)
+  DEPENDS:=$(RUST_PKG_DEPENDS) @(aarch64||arm||x86_64)
 endef
 
 define Package/shadow-tls/description
