@@ -6,7 +6,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=dns2socks
 PKG_VERSION:=2.1
-PKG_RELEASE:=3
+PKG_RELEASE:=1
 
 PKG_MAINTAINER:=ghostmaker
 PKG_LICENSE:=BSD-3-Clause
@@ -34,13 +34,8 @@ define Build/Prepare
 endef
 
 define Build/Compile
-	$(TARGET_CC) \
-	$(TARGET_CFLAGS) \
-	$(TARGET_CPPFLAGS) \
-	$(FPIC) \
-	-o $(PKG_BUILD_DIR)/DNS2SOCKS/dns2socks \
-	$(PKG_BUILD_DIR)/DNS2SOCKS/DNS2SOCKS.c \
-	$(TARGET_LDFLAGS) -pthread
+	$(NATIVE_PKG_RUN) --script 'gcc $$$${CPPFLAGS-} $$$${CFLAGS-} \
+		-o DNS2SOCKS/dns2socks DNS2SOCKS/DNS2SOCKS.c $$$${LDFLAGS-} -pthread'
 endef
 
 define Package/dns2socks/install

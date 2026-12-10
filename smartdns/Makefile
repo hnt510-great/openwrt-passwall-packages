@@ -33,6 +33,8 @@ PKG_BUILD_PARALLEL:=1
 PKG_BUILD_DEPENDS:=PACKAGE_smartdns-ui:rust/host
 
 include $(TOPDIR)/feeds/packages/lang/rust/rust-package.mk
+NATIVE_DEV_DEPENDS:=libopenssl-dev zlib-dev
+
 include $(INCLUDE_DIR)/package.mk
 
 MAKE_VARS += VER=$(PKG_VERSION)
@@ -131,7 +133,7 @@ endef
 endif
 
 define Build/Compile
-	$(call Build/Compile/Default,smartdns)
+	$(call Build/Compile/Default,-C src smartdns)
 ifdef CONFIG_PACKAGE_smartdns-ui
 	$(call Build/Compile/smartdns-ui)
 	$(call Build/Compile/smartdns-webui)
