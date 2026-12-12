@@ -52,15 +52,12 @@ define Package/v2ray-geosite
   LICENSE:=MIT
 endef
 
-define Build/Prepare
-	$(call Build/Prepare/Default)
 ifneq ($(CONFIG_PACKAGE_v2ray-geoip),)
-	$(call Download,geoip)
+  $(eval $(call Download,geoip))
 endif
 ifneq ($(CONFIG_PACKAGE_v2ray-geosite),)
-	$(call Download,geosite)
+  $(eval $(call Download,geosite))
 endif
-endef
 
 define Build/Compile
 endef
