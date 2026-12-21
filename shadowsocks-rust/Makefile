@@ -7,7 +7,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=shadowsocks-rust
 PKG_VERSION:=1.25.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION)-vendor.tar.zst
 PKG_SOURCE_URL:=@OPENWRT
@@ -27,6 +27,9 @@ RUST_PKG_FEATURES:=local-redir
 
 include $(INCLUDE_DIR)/package.mk
 include $(INCLUDE_DIR)/rust-package.mk
+
+# Preserve the RFC 3339 log format without recording the compiler wall clock.
+NATIVE_EXTRA_ENV:=$(if $(PKG_SOURCE_DATE_EPOCH),BUILD_TIME_UTC=$(shell date -u -d '@$(PKG_SOURCE_DATE_EPOCH)' --iso-8601=seconds))
 
 define Package/shadowsocks-rust/Default
   define Package/shadowsocks-rust-$(1)

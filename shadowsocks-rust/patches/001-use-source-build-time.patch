@@ -1,0 +1,16 @@
+Use the reproducible UTC timestamp supplied by the recipe for the
+startup log. Keep the upstream fallback when the variable is absent.
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -14,7 +14,10 @@ pub mod sys;
+ pub mod vparser;
+ 
+ /// Build timestamp in UTC
+-pub const BUILD_TIME: &str = build_time::build_time_utc!();
++pub const BUILD_TIME: &str = match option_env!("BUILD_TIME_UTC") {
++    Some(stamp) => stamp,
++    None => build_time::build_time_utc!(),
++};
+ 
+ /// shadowsocks version
+ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
