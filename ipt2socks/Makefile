@@ -33,10 +33,13 @@ define Package/ipt2socks/description
   Utility for converting iptables (redirect/tproxy) to socks5.
 endef
 
-TARGET_CFLAGS+= $(FPIC) -flto
-MAKE_FLAGS+= \
-	CFLAGS="-std=c99 -pthread $(TARGET_CFLAGS)" \
-	EVCFLAGS="$(TARGET_CFLAGS)"
+NATIVE_EXTRA_CFLAGS+=-fPIC -std=c99 -pthread -flto
+NATIVE_EXTRA_LDFLAGS+=-pthread -flto
+
+define Build/Compile
+	+$(NATIVE_PKG_RUN) $(if $(MAKE_JOBSERVER),--jobserver-auth="$(MAKE_JOBSERVER)") --script ' \
+		exec make $(NATIVE_MAKE_JOB_ARG) CFLAGS="$$$${CFLAGS:-} $$$${CPPFLAGS:-}" LDFLAGS="$$$${LDFLAGS:-}"'
+endef
 
 define Package/ipt2socks/install
 	$(INSTALL_DIR) $(1)/usr/bin

@@ -19,6 +19,8 @@ PKG_BUILD_FLAGS:=no-mips16 gc-sections lto
 PKG_BUILD_PARALLEL:=1
 PKG_INSTALL:=1
 
+NATIVE_DEV_DEPENDS:=libev-dev libsodium-dev libopenssl-dev libpcre2-dev libudns-dev zlib-dev
+
 include $(INCLUDE_DIR)/package.mk
 
 define Package/shadowsocksr-libev/Default
@@ -45,13 +47,13 @@ define shadowsocksr-libev/templates
 endef
 $(eval $(call shadowsocksr-libev/templates))
 
-CONFIGURE_ARGS += \
+NATIVE_CONFIGURE_ARGS += \
 	--disable-documentation \
 	--disable-ssp \
 	--disable-assert \
 	--enable-system-shared-lib
 
-TARGET_LDFLAGS += -Wl,--as-needed
+NATIVE_EXTRA_LDFLAGS += -Wl,--as-needed
 
 $(foreach component,$(SHADOWSOCKSR_COMPONENTS), \
   $(eval $(call BuildPackage,shadowsocksr-libev-ssr-$(component))) \

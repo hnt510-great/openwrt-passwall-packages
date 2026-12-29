@@ -17,6 +17,7 @@ PKG_LICENSE_FILES:=LICENSE
 PKG_MAINTAINER:=Tianling Shen <cnsztl@immortalwrt.org>
 
 PKG_CONFIG_DEPENDS:= \
+	CONFIG_SMALL_FLASH \
 	CONFIG_SING_BOX_BUILD_ACME \
 	CONFIG_SING_BOX_BUILD_CLASH_API \
 	CONFIG_SING_BOX_BUILD_DHCP \
@@ -36,27 +37,44 @@ GO_PKG:=github.com/sagernet/sing-box
 GO_PKG_BUILD_PKG:=$(GO_PKG)/cmd/sing-box
 GO_PKG_LDFLAGS_X:=$(GO_PKG)/constant.Version=$(PKG_VERSION)
 
+SING_BOX_FILES:=$(TOPDIR)/feeds/packages/net/sing-box/files
+PKG_FILE_DEPENDS+=$(SING_BOX_FILES)/sing-box.conf $(SING_BOX_FILES)/sing-box.init
+
 include $(INCLUDE_DIR)/package.mk
 include $(TOPDIR)/feeds/packages/lang/golang/golang-package.mk
 
-define Package/sing-box
+define Package/sing-box/default
   SECTION:=net
   CATEGORY:=Network
   SUBMENU:=Web Servers/Proxies
   TITLE:=The universal proxy platform
   URL:=https://sing-box.sagernet.org/
-  DEPENDS:=$(GO_ARCH_DEPENDS) \
-    +ca-bundle \
-    +kmod-inet-diag \
-    +kmod-netlink-diag \
-    +SING_BOX_BUILD_GVISOR:kmod-tun
+  DEPENDS:=$(GO_ARCH_DEPENDS) +ca-bundle +kmod-inet-diag +kmod-netlink-diag
   USERID:=sing-box=5566:sing-box=5566
+endef
+
+define Package/sing-box
+  $(call Package/sing-box/default)
+  DEPENDS+=+SING_BOX_BUILD_GVISOR:kmod-tun
+  VARIANT:=full
+  DEFAULT_VARIANT:=1
+endef
+
+define Package/sing-box-tiny
+  $(call Package/sing-box/default)
+  TITLE+= (tiny)
+  DEPENDS+=+kmod-tun
+  PROVIDES:=sing-box
+  CONFLICTS:=sing-box
+  VARIANT:=tiny
 endef
 
 define Package/sing-box/description
   Sing-box is a universal proxy platform which supports hysteria, SOCKS, Shadowsocks,
   ShadowTLS, Tor, trojan, VLess, VMess, WireGuard and so on.
 endef
+
+Package/sing-box-tiny/description:=$(Package/sing-box/description)
 
 define Package/sing-box/config
   if PACKAGE_sing-box
@@ -108,6 +126,9 @@ define Package/sing-box/config
   endif
 endef
 
+ifeq ($(BUILD_VARIANT),tiny)
+GO_PKG_TAGS:=with_quic,with_utls,with_clash_api$(if $(CONFIG_SMALL_FLASH),,$(comma)with_gvisor)
+else
 GO_PKG_TAGS:=$(subst $(space),$(comma),$(strip \
 	$(if $(CONFIG_SING_BOX_BUILD_ACME),with_acme) \
 	$(if $(CONFIG_SING_BOX_BUILD_CLASH_API),with_clash_api) \
@@ -122,12 +143,24 @@ GO_PKG_TAGS:=$(subst $(space),$(comma),$(strip \
 	$(if $(CONFIG_SING_BOX_BUILD_WIREGUARD),with_wireguard) \
 ))
 
+endif
+
 define Package/sing-box/conffiles
+/etc/config/sing-box
+/etc/sing-box/
 endef
+
+Package/sing-box-tiny/conffiles=$(Package/sing-box/conffiles)
 
 define Package/sing-box/install
 	$(call GoPackage/Package/Install/Bin,$(1))
+	$(INSTALL_DIR) $(1)/etc/sing-box $(1)/etc/config $(1)/etc/init.d
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/release/config/config.json $(1)/etc/sing-box/
+	$(INSTALL_CONF) $(SING_BOX_FILES)/sing-box.conf $(1)/etc/config/sing-box
+	$(INSTALL_BIN) $(SING_BOX_FILES)/sing-box.init $(1)/etc/init.d/sing-box
 endef
 
-$(eval $(call GoBinPackage,sing-box))
+Package/sing-box-tiny/install=$(Package/sing-box/install)
+
 $(eval $(call BuildPackage,sing-box))
+$(eval $(call BuildPackage,sing-box-tiny))

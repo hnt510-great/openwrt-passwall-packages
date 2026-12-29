@@ -22,6 +22,7 @@ PKG_USE_MIPS16:=0
 PKG_BUILD_FLAGS:=no-mips16
 
 GO_PKG:=github.com/apernet/hysteria
+GO_MODULE_SUBDIR:=app
 GO_PKG_BUILD_PKG:=$(GO_PKG)/app/v2
 GO_PKG_LDFLAGS_X = \
 	$(GO_PKG)/app/v2/cmd.appVersion=v$(PKG_VERSION) \
@@ -35,10 +36,6 @@ include $(TOPDIR)/feeds/packages/lang/golang/golang-package.mk
 # The native Go wrapper disables workspaces. app/go.mod references
 # the sibling core and extras modules through local replacements.
 NATIVE_GO_RUN += --chdir /work/src/app
-
-define Build/Configure
-	$(call GoPackage/Download/Modules,app)
-endef
 
 define Package/hysteria
   SECTION:=net

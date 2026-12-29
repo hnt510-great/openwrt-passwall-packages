@@ -10,11 +10,24 @@ PKG_VERSION:=48.5
 PKG_RELEASE:=1
 
 PKG_SOURCE_VERSION:=2cfe33407d6effb547759c97b775940f0407ff96
+ifeq ($(BUILD_VARIANT),ui)
+PKG_SOURCE:=$(PKG_NAME)-$(PKG_SOURCE_VERSION)-vendor.tar.zst
+PKG_SOURCE_URL:=@OPENWRT
+PKG_SOURCE_PROTO:=cargo-vendor-archive
+PKG_VENDOR_FILE:=$(PKG_NAME)-$(PKG_SOURCE_VERSION).tar.gz
+PKG_VENDOR_URL:=https://codeload.github.com/smartdns/smartdns/tar.gz/$(PKG_SOURCE_VERSION)?
+PKG_VENDOR_HASH:=5916b9c28a3e59bfcdbd71f798bda531234313bae3cb65fa05e59b26dbc2335d
+PKG_VENDOR_SUBDIR:=plugin/smartdns-ui
+PATCH_DIR:=$(CURDIR)/ui-patches
+PKG_VENDOR_MANIFEST_PATCH:=$(PATCH_DIR)/100-smartdns-ui-cargo-lock.patch
+PKG_HASH:=f0cc8d819c90dddff6178e29a57147a72a6e01b525b4aff3eb1550ca33a5de54
+else
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_SOURCE_VERSION).tar.gz
 PKG_SOURCE_URL:=https://codeload.github.com/smartdns/smartdns/tar.gz
 PKG_SOURCE_URL_FILE:=$(PKG_SOURCE_VERSION)
 PKG_HASH:=5916b9c28a3e59bfcdbd71f798bda531234313bae3cb65fa05e59b26dbc2335d
-PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_SOURCE_VERSION)
+endif
+PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(BUILD_VARIANT)/$(PKG_NAME)-$(PKG_SOURCE_VERSION)
 
 SMARTDNS_WEBUI_SOURCE_VERSION:=67605469753e20aec4aab355e69e8b8d9398c9b9
 SMARTDNS_WEBUI_SOURCE:=$(PKG_NAME)-webui-$(SMARTDNS_WEBUI_SOURCE_VERSION).tar.gz
@@ -28,15 +41,13 @@ PKG_LICENSE_FILES:=LICENSE
 
 PKG_BUILD_PARALLEL:=1
 
-# node compile is slow, so do not use it, download node manually.
-# PACKAGE_smartdns-ui:node/host
-include $(INCLUDE_DIR)/rust-package.mk
 NATIVE_DEV_DEPENDS:=libopenssl-dev zlib-dev
+NATIVE_TOOL_DEPENDS/ui:=libclang clang rust cargo rust-std RUST_SCCACHE:sccache node
 
 include $(INCLUDE_DIR)/package.mk
+include $(INCLUDE_DIR)/rust-values.mk
 
-MAKE_VARS += VER=$(PKG_VERSION)
-MAKE_PATH:=src
+NATIVE_MAKE_FLAGS+=VER=$(PKG_VERSION)
 
 define Package/smartdns/default
   SECTION:=net
@@ -47,6 +58,8 @@ endef
 
 define Package/smartdns
   $(Package/smartdns/default)
+  VARIANT:=server
+  DEFAULT_VARIANT:=1
   TITLE:=smartdns server
   DEPENDS:=+libpthread +libopenssl +libatomic +zlib
 endef
@@ -67,52 +80,43 @@ define Package/smartdns/conffiles
 endef
 
 define Package/smartdns/install
-	$(INSTALL_DIR) $(1)/usr/sbin $(1)/etc/config $(1)/etc/init.d 
+	$(INSTALL_DIR) $(1)/usr/sbin $(1)/etc/config $(1)/etc/init.d
 	$(INSTALL_DIR) $(1)/etc/smartdns $(1)/etc/smartdns/domain-set $(1)/etc/smartdns/conf.d/
+	$(INSTALL_DIR) $(1)/etc/smartdns/ip-set $(1)/etc/smartdns/download
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/src/smartdns $(1)/usr/sbin/smartdns
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/package/openwrt/files/etc/init.d/smartdns $(1)/etc/init.d/smartdns
 	$(INSTALL_CONF) $(PKG_BUILD_DIR)/package/openwrt/address.conf $(1)/etc/smartdns/address.conf
 	$(INSTALL_CONF) $(PKG_BUILD_DIR)/package/openwrt/blacklist-ip.conf $(1)/etc/smartdns/blacklist-ip.conf
 	$(INSTALL_CONF) $(PKG_BUILD_DIR)/package/openwrt/custom.conf $(1)/etc/smartdns/custom.conf
+	$(INSTALL_CONF) $(PKG_BUILD_DIR)/package/openwrt/domain-block.list $(1)/etc/smartdns/domain-block.list
+	$(INSTALL_CONF) $(PKG_BUILD_DIR)/package/openwrt/domain-forwarding.list $(1)/etc/smartdns/domain-forwarding.list
 	$(INSTALL_CONF) $(PKG_BUILD_DIR)/package/openwrt/files/etc/config/smartdns $(1)/etc/config/smartdns
 endef
 
 define Package/smartdns-ui
   $(Package/smartdns/default)
+  VARIANT:=ui
   TITLE:=smartdns dashboard
-  DEPENDS:=+smartdns $(RUST_ARCH_DEPENDS)
+  DEPENDS:=+smartdns $(RUST_PKG_DEPENDS)
 endef
 
 define Package/smartdns-ui/description
 A dashboard ui for smartdns server.
 endef
 
-define Package/smartdns-ui/conffiles
-/etc/config/smartdns
-endef
-
 define Package/smartdns-ui/install
 	$(INSTALL_DIR) $(1)/usr/lib
 	$(INSTALL_DIR) $(1)/etc/smartdns/conf.d/
 	$(INSTALL_DIR) $(1)/usr/share/smartdns/wwwroot
-	$(INSTALL_BIN) $(PKG_BUILD_DIR)/plugin/smartdns-ui/target/smartdns_ui.so $(1)/usr/lib/smartdns_ui.so
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/plugin/smartdns-ui/target/$(RUSTC_TARGET_ARCH)/$(CARGO_PKG_PROFILE)/libsmartdns_ui.so $(1)/usr/lib/smartdns_ui.so
 	$(CP) $(PKG_BUILD_DIR)/smartdns-webui/out/* $(1)/usr/share/smartdns/wwwroot
 endef
 
-define Build/Compile/smartdns-webui
-	which npm || (echo "npm not found, please install npm first" && exit 1)
-	npm install --prefix $(PKG_BUILD_DIR)/smartdns-webui/
-	npm run build --prefix $(PKG_BUILD_DIR)/smartdns-webui/
-endef
-
-define Build/Compile/smartdns-ui
-	cargo install --force --locked bindgen-cli
-	CARGO_BUILD_ARGS="$(if $(strip $(RUST_PKG_FEATURES)),--features "$(strip $(RUST_PKG_FEATURES))") --profile $(CARGO_PKG_PROFILE)"
-	+$(CARGO_PKG_VARS) CARGO_BUILD_ARGS="$(CARGO_BUILD_ARGS)" CC="$(TARGET_CC)" \
-	PATH="$$(PATH):$(CARGO_HOME)/bin" \
-	AWS_LC_SYS_CFLAGS="-O0" \
-	make -C $(PKG_BUILD_DIR)/plugin/smartdns-ui
-endef
+ifeq ($(BUILD_VARIANT),ui)
+include $(INCLUDE_DIR)/rust-package.mk
+NPM_LOCK_SOURCE:=$(DL_DIR)/$(SMARTDNS_WEBUI_SOURCE)
+NPM_ARCHIVE_HASH:=$(SMARTDNS_WEBUI_HASH)
+include $(TOPDIR)/feeds/packages/lang/node/npm-lock.mk
 
 define Download/smartdns-webui
 	FILE:=$(SMARTDNS_WEBUI_SOURCE)
@@ -122,22 +126,24 @@ define Download/smartdns-webui
 endef
 $(eval $(call Download,smartdns-webui))
 
-ifdef CONFIG_PACKAGE_smartdns-ui
 define Build/Prepare
 	$(call Build/Prepare/Default)
 	$(INSTALL_DIR) $(PKG_BUILD_DIR)/smartdns-webui
 	$(TAR) -C $(PKG_BUILD_DIR)/smartdns-webui --strip-components=1 -xf $(DL_DIR)/$(SMARTDNS_WEBUI_SOURCE)
+	$(call Npm/Prepare,$(PKG_BUILD_DIR)/smartdns-webui)
 endef
-endif
 
 define Build/Compile
-	$(call Build/Compile/Default,-C src smartdns)
-ifdef CONFIG_PACKAGE_smartdns-ui
-	$(call Build/Compile/smartdns-ui)
-	$(call Build/Compile/smartdns-webui)
-endif
+	$(call Build/Compile/Cargo/Build,plugin/smartdns-ui,--lib --features build-release)
+	$(call Npm/Install,smartdns-webui)
+	$(NATIVE_PKG_RUN) --chdir /work/src/smartdns-webui --env NEXT_TELEMETRY_DISABLED=1 \
+		--env npm_config_offline=true -- /usr/bin/npm run build
 endef
+else
+define Build/Compile
+	$(call Build/Compile/Default,-C src smartdns)
+endef
+endif
 
 $(eval $(call BuildPackage,smartdns))
-$(eval $(call RustBinPackage,smartdns-ui))
 $(eval $(call BuildPackage,smartdns-ui))
